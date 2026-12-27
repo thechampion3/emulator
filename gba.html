@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>Il mio Hub Retro Multi-Console</title>
+  <style>
+    body { font-family: sans-serif; background: #18181b; color: #f4f4f5; text-align: center; padding: 20px; }
+    .controls { margin-bottom: 20px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; align-items: center; }
+    select, input, button { padding: 10px 14px; font-size: 16px; border-radius: 6px; border: none; }
+    button { background: #3b82f6; color: white; cursor: pointer; font-weight: bold; }
+    button:hover { background: #2563eb; }
+    .btn-stop { background: #ef4444; }
+    .btn-stop:hover { background: #dc2626; }
+    .bios-group { display: none; background: #27272a; padding: 6px 12px; border-radius: 6px; align-items: center; gap: 8px; }
+    #game-container { width: 800px; height: 600px; max-width: 100%; margin: 0 auto; background: #000; border-radius: 8px; overflow: hidden; }
+    iframe { width: 100%; height: 100%; border: none; display: block; }
+  </style>
+</head>
+<body>
+
+  <h1>Retro Hub Multi-Console</h1>
+
+  <div class="controls">
+    <select id="console-select">
+      <option value="nes">Nintendo (NES)</option>
+      <option value="snes">Super Nintendo (SNES)</option>
+      <option value="gba">Game Boy Advance (GBA)</option>
+      <option value="gb">Game Boy / Color (GB/GBC)</option>
+      <option value="n64">Nintendo 64 (N64)</option>
+      <option value="nds">Nintendo DS (NDS)</option>
+      <option value="segaMD">Sega Mega Drive / Genesis</option>
+      <option value="psx">PlayStation 1 (PS1 - richiede BIOS)</option>
+      <option value="arcade">Arcade (MAME / FBNeo)</option>
+    </select>
+
+    <input type="file" id="rom-input" />
+
+    <div id="bios-box" class="bios-group">
+      <label for="bios-input">BIOS PS1:</label>
+      <input type="file" id="bios-input" accept=".bin" />
+    </div>
+
+    <button id="start-btn">Avvia Gioco</button>
+    <button id="stop-btn" class="btn-stop" style="display: none;">Chiudi Gioco</button>
+  </div>
+
+  <div id="game-container"></div>
+
+  <script>
+    const consoleSelect = document.getElementById("console-select");
+    const biosBox = document.getElementById("bios-box");
+    const container = document.getElementById("game-container");
+    const stopBtn = document.getElementById("stop-btn");
+
+    let currentRomUrl = null;
+    let currentBiosUrl = null;
+    let currentFrameUrl = null;
+
+    consoleSelect.addEventListener("change", () => {
+      biosBox.style.display = consoleSelect.value === "psx" ? "flex" : "none";
+    });
+
+    function closeGame() {
+      container.innerHTML = "";
+      stopBtn.style.display = "none";
+      if (currentRomUrl) { URL.revokeObjectURL(currentRomUrl); currentRomUrl = null; }
+      if (currentBiosUrl) { URL.revokeObjectURL(currentBiosUrl); currentBiosUrl = null; }
+      if (currentFrameUrl) { URL.revokeObjectURL(currentFrameUrl); currentFrameUrl = null; }
+    }
+
+    stopBtn.addEventListener("click", closeGame);
+
+    document.getElementById("start-btn").addEventListener("click", () => {
+      const selectedCore = consoleSelect.value;
+      const romInput = document.getElementById("rom-input");
+      const biosInput = document.getElementById("bios-input");
+
+      if (!romInput.files.length) {
+        alert("Seleziona prima un file ROM dal tuo dispositivo!");
+        return;
+      }
+
+      if (selectedCore === "psx" && !biosInput.files.length) {
+        alert("Per PlayStation 1 devi selezionare anche il file BIOS (.bin)!");
+        return;
+      }
+
+      closeGame();
+
+      const romFile = romInput.files[0];
+      currentRomUrl = URL.createObjectURL(romFile);
+
+      if (selectedCore === "psx" && biosInput.files.length) {
+        currentBiosUrl = URL.createObjectURL(biosInput.files[0]);
+      }
+
+      const cdnBase = "https://emulatorjs.org";
+      const tagOpen = "<" + "script>";
+      const tagClose = "<" + "/script>";
+
+      const htmlParts = [
+        "<!DOCTYPE html><html><head><style>",
+        "html,body,#game{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}",
+        "</style></head><body><div id='game'></div>",
+        tagOpen,
+        "window.EJS_player = '#game';",
+        "window.EJS_core = " + JSON.stringify(selectedCore) + ";",
+        "window.EJS_gameName = " + JSON.stringify(romFile.name) + ";",
+        "window.EJS_gameUrl = " + JSON.stringify(currentRomUrl) + ";",
+        "window.EJS_biosUrl = " + JSON.stringify(currentBiosUrl || "") + ";",
+        "window.EJS_pathtodata = " + JSON.stringify("https://cdn.emulatorjs.org/stable/data/") + ";",
+        "window.EJS_language = 'en-US';",
+        "window.EJS_startOnLoaded = true;",
+        tagClose,
+        "<" + "script src='" + "https://cdn.emulatorjs.org/stable/data/loader.js" + "'>" + tagClose,
+        "</bo + dy></ht + ml>"
+      ];
+
+      const blob = new Blob([htmlParts.join("\n")], { type: "text/html" });
+      currentFrameUrl = URL.createObjectURL(blob);
+
+      const iframe = document.createElement("iframe");
+      iframe.allow = "autoplay; fullscreen; gamepad";
+      iframe.src = currentFrameUrl;
+      container.appendChild(iframe);
+
+      stopBtn.style.display = "inline-block";
+    });
+  </script>
+
+</body>
+</html>
